@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Dashboard - Dispute Tracker</title>
+    <style>
+        body { font-family: Arial, sans-serif; padding: 20px; background: #f5f5f5; }
+        .container { max-width: 1200px; margin: 0 auto; }
+        .card { background: white; padding: 20px; border-radius: 8px; margin-bottom: 20px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
+        h1 { color: #333; margin-top: 0; }
+        button { background: #667eea; color: white; border: none; padding: 10px 20px; cursor: pointer; border-radius: 5px; font-size: 14px; }
+        button:hover { background: #5a67d8; }
+        table { width: 100%; border-collapse: collapse; margin-top: 20px; }
+        th, td { padding: 12px; text-align: left; border-bottom: 1px solid #ddd; }
+        th { background: #667eea; color: white; }
+        tr:hover { background: #f5f5f5; }
+        .status-select { padding: 5px 10px; border-radius: 4px; border: 1px solid #ddd; cursor: pointer; }
+        .success { background: #d4edda; color: #155724; padding: 10px; border-radius: 5px; margin-bottom: 10px; }
+        .error { background: #f8d7da; color: #721c24; padding: 10px; border-radius: 5px; margin-bottom: 10px; }
+        .stats { display: flex; gap: 20px; margin: 20px 0; }
+        .stat-box { background: #f8f9fa; padding: 15px; border-radius: 8px; flex: 1; text-align: center; }
+        .stat-number { font-size: 28px; font-weight: bold; color: #667eea; }
+        .stat-label { color: #666; margin-top: 5px; }
+        .status-badge {
+            display: inline-block;
+            padding: 4px 10px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 600;
+        }
+        .status-submitted { background: #ffeaa7; color: #d63031; }
+        .status-under_review { background: #dfe6e9; color: #0984e3; }
+        .status-resolved { background: #d4edda; color: #155724; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="card">
+            <h1>🏦 Dispute Tracker Admin Dashboard</h1>
+            <button onclick="loadData()">🔄 Refresh Data</button>
+            <div id="message"></div>
+            <div id="stats"></div>
+            <div id="data">Loading...</div>
+        </div>
+    </div>
+
+    <script>
+        const API_URL = 'http://localhost:3001';
+        
+        async function loadData() {
+            try {
+                // Show loading
+                document.getElementById('data').innerHTML = '<p>Loading disputes...</p>';
+                
+                // Load complaints
+                const response = await fetch(`${API_URL}/api/admin/complaints`);
+                if (!response.ok) throw new Error(`HTTP ${response.status}`);
+                const complaints = await response.json();
+                
+                // Load stats
+                const statsRes = await fetch(`${API_URL}/api/admin/stats`);
+                const stats = await statsRes.json();
+                
+                // Display stats
+                document.getElementById('stats').innerHTML = `
+                    <div class="stats">
+                        <div class="stat-box">
+                            <div class="stat-number">${stats.total || 0}</div>
+                            <div class="stat-label">Total Disputes</div>
+                        </div>
+                        <div class="stat-box">
+                            <div class="stat-number">${stats.pending || 0}</div>
+                            <div class="stat-label">Pending</div>
+                        </div>
+                        <div class="stat-box">
+                            <div class="stat-number">${stats.resolved || 0}</div>
+                            <div class="stat-label">Resolved</div>
+                        </div>
+                    </div>
+                `;
+                
+                // Build table
+                if (complaints.length === 0) {
+                    document.getElementById('data').innerHTML = '<p>No disputes found.</p>';
+                    return;
+                }
+                
+                let html = `<table>
+                    <thead>
+                        <tr>
+                            <th>Reference Number</th>
+                            <th>Customer</th>
+                            <th>Email</th>
+                            <th>Type</th>
+                            <th>Amount</th>
+                            <th>Status</th>
+                            <th>Date</th>
+                            <th>Action</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                `;
+                
+                complaints.forEach(complaint => {
+                    const statusClass = `status-${complaint.status}`;
+                    const statusDisplay = complaint.status.replace(/_/g, ' ').toUpperCase();
+                    
+                    html += `
+                        <tr>
+                            <td><strong>${complaint.reference_number}</strong></td>
+                            <td>${complaint.User?.full_name || 'Unknown'}</td>
+                            <td>${complaint.User?.email || 'N/A'}</td>
+                            <td>${complaint.dispute_type.replace(/_/g, ' ')}</td>
+                            <td>$${parseFloat(complaint.amount || 0).toFixed(2)}</td>
+                            <td><span class="status-badge ${statusClass}">${statusDisplay}</span></td>
+                            <td>${new Date(complaint.created_at).toLocaleDateString()}</td>
+                            <td>
+                                <select class="status-select" data-id="${complaint.id}" data-old="${complaint.status}" 
+                                        onchange="updateStatus(this, ${complaint.id}, this.value, '${complaint.status}')">
+                                    <option value="submitted" ${complaint.status === 'submitted' ? 'selected' : ''}>📝 Submitted</option>
+                                    <option value="under_review" ${complaint.status === 'under_review' ? 'selected' : ''}>🔍 Under Review</option>
+                                    <option value="evidence_requested" ${complaint.status === 'evidence_requested' ? 'selected' : ''}>📎 Evidence Requested</option>
+                                    <option value="resolution_pending" ${complaint.status === 'resolution_pending' ? 'selected' : ''}>⏳ Resolution Pending</option>
+                                    <option value="resolved" ${complaint.status === 'resolved' ? 'selected' : ''}>✅ Resolved</option>
+                                    <option value="rejected" ${complaint.status === 'rejected' ? 'selected' : ''}>❌ Rejected</option>
+                                </select>
+                            </td>
+                        </tr>
+                    `;
+                });
+                
+                html += '</tbody></table>';
+                document.getElementById('data').innerHTML = html;
+                
+                showMessage('✅ Data loaded successfully', 'success');
+            } catch (error) {
+                console.error('Error:', error);
+                document.getElementById('data').innerHTML = `<p class="error">❌ Error loading data: ${error.message}</p>`;
+                showMessage('❌ Error loading data', 'error');
+            }
+        }
+        
+        async function updateStatus(selectElement, id, newStatus, oldStatus) {
+            // Disable select while updating
+            selectElement.disabled = true;
+            
+            try {
+                const response = await fetch(`${API_URL}/api/admin/complaints/${id}/status`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        status: newStatus,
+                        notes: `Status changed from ${oldStatus} to ${newStatus}`,
+                        changed_by: 2
+                    })
+                });
+                
+                const result = await response.json();
+                
+                if (response.ok && result.success) {
+                    showMessage(`✅ Status updated to ${newStatus.replace(/_/g, ' ')}`, 'success');
+                    // Reload the entire table to refresh
+                    await loadData();
+                } else {
+                    throw new Error(result.error || 'Update failed');
+                }
+            } catch (error) {
+                console.error('Update error:', error);
+                showMessage(`❌ Error: ${error.message}`, 'error');
+                // Reload to revert the select value
+                await loadData();
+            }
+        }
+        
+        function showMessage(msg, type) {
+            const msgDiv = document.getElementById('message');
+            msgDiv.innerHTML = `<div class="${type}">${msg}</div>`;
+            setTimeout(() => {
+                if (msgDiv.innerHTML === `<div class="${type}">${msg}</div>`) {
+                    msgDiv.innerHTML = '';
+                }
+            }, 3000);
+        }
+        
+        // Load data on page load
+        loadData();
+        
+        // Auto-refresh every 30 seconds
+        setInterval(loadData, 30000);
+    </script>
+</body>
+</html>

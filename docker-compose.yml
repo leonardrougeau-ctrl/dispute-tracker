@@ -1,0 +1,17 @@
+version: '3.8'
+services:
+  dispute-tracker:
+    build: .
+    ports:
+      - "3001:3001"
+      - "8080:8080"
+    volumes:
+      - dispute-data:/app/database
+    restart: unless-stopped
+    environment:
+      - NODE_ENV=production
+      - DISPUTE_DB_PATH=/app/database/dispute_tracker.sqlite
+
+volumes:
+  dispute-data:
+    driver: local

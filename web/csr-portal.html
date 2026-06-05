@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CSR Portal - File Dispute</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: #f5f5f5;
+            padding: 20px;
+        }
+        .container { max-width: 800px; margin: 0 auto; }
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 20px;
+            border-radius: 12px;
+            margin-bottom: 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .card {
+            background: white;
+            padding: 30px;
+            border-radius: 12px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+        .form-group { margin-bottom: 20px; }
+        label { display: block; margin-bottom: 8px; font-weight: 600; color: #333; }
+        input, select, textarea {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            font-size: 14px;
+        }
+        button {
+            background: #667eea;
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 16px;
+            font-weight: 600;
+        }
+        .logout { background: #dc3545; }
+        .success { background: #d4edda; color: #155724; padding: 12px; border-radius: 8px; margin-bottom: 20px; }
+        .error { background: #f8d7da; color: #721c24; padding: 12px; border-radius: 8px; margin-bottom: 20px; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>📝 CSR Portal - File Dispute</h1>
+            <button class="logout" onclick="logout()">Logout</button>
+        </div>
+        <div class="card">
+            <div id="message"></div>
+            <form id="disputeForm">
+                <div class="form-group">
+                    <label>Customer Full Name *</label>
+                    <input type="text" id="consumer_name" required>
+                </div>
+                <div class="form-group">
+                    <label>Customer Email *</label>
+                    <input type="email" id="consumer_email" required>
+                </div>
+                <div class="form-group">
+                    <label>Customer Phone</label>
+                    <input type="tel" id="consumer_phone">
+                </div>
+                <div class="form-group">
+                    <label>Dispute Type *</label>
+                    <select id="dispute_type" required>
+                        <option value="fraud">Fraud</option>
+                        <option value="unauthorized_transaction">Unauthorized Transaction</option>
+                        <option value="billing_error">Billing Error</option>
+                        <option value="service_issue">Service Issue</option>
+                        <option value="other">Other</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>Amount ($)</label>
+                    <input type="number" id="amount" step="0.01">
+                </div>
+                <div class="form-group">
+                    <label>Transaction Date</label>
+                    <input type="date" id="transaction_date">
+                </div>
+                <div class="form-group">
+                    <label>Description *</label>
+                    <textarea id="description" rows="5" required></textarea>
+                </div>
+                <button type="submit">Submit Dispute</button>
+            </form>
+        </div>
+    </div>
+    <script>
+        const API_URL = 'http://localhost:3001';
+        
+        // Check authentication
+        const user = JSON.parse(sessionStorage.getItem('user') || 'null');
+        if (!user || user.role !== 'csr') {
+            window.location.href = '/login.html';
+        }
+        
+        document.getElementById('disputeForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            
+            const data = {
+                consumer_name: document.getElementById('consumer_name').value,
+                consumer_email: document.getElementById('consumer_email').value,
+                consumer_phone: document.getElementById('consumer_phone').value,
+                dispute_type: document.getElementById('dispute_type').value,
+                amount: document.getElementById('amount').value || null,
+                transaction_date: document.getElementById('transaction_date').value || null,
+                description: document.getElementById('description').value,
+                created_by_csr_id: user.id
+            };
+            
+            try {
+                const response = await fetch(`${API_URL}/api/complaints/csr`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(data)
+                });
+                
+                const result = await response.json();
+                
+                if (response.ok) {
+                    document.getElementById('message').innerHTML = `
+                        <div class="success">
+                            ✅ Dispute filed successfully!<br>
+                            Reference Number: <strong>${result.reference_number}</strong>
+                        </div>
+                    `;
+                    document.getElementById('disputeForm').reset();
+                } else {
+                    throw new Error(result.error);
+                }
+            } catch (error) {
+                document.getElementById('message').innerHTML = `<div class="error">❌ Error: ${error.message}</div>`;
+            }
+        });
+        
+        function logout() {
+            sessionStorage.clear();
+            window.location.href = '/login.html';
+        }
+    </script>
+</body>
+</html>

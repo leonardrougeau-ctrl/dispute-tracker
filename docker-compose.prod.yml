@@ -1,0 +1,45 @@
+version: '3.8'
+services:
+  dispute-tracker:
+    image: disputetracker/dispute-tracker:latest
+    container_name: dispute-tracker
+    ports:
+      - "3001:3001"
+      - "8080:8080"
+    volumes:
+      - ./data:/app/database
+      - ./logs:/app/logs
+      - ./backups:/app/backups
+    environment:
+      - NODE_ENV=production
+      - DISPUTE_DB_PATH=/app/database/dispute_tracker.sqlite
+      - BACKUP_ENABLED=true
+      - BACKUP_SCHEDULE=0 2 * * *
+    restart: unless-stopped
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+    healthcheck:
+      test: ["CMD", "node", "-e", "require('http').get('http://localhost:3001/api/admin/stats', (r) => {r.statusCode === 200 ? process.exit(0) : process.exit(1)})"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  # Optional: Backup service
+  backup:
+    image: alpine:latest
+    container_name: dispute-tracker-backup
+    volumes:
+      - ./data:/data
+      - ./backups:/backups
+    command: |
+      sh -c "
+      while true; do
+        sleep 86400;
+        tar -czf /backups/dispute-backup-\$(date +%%Y%%m%%d).tar.gz /data;
+        find /backups -name '*.tar.gz' -mtime +30 -delete;
+      done
+      "
+    restart: unless-stopped

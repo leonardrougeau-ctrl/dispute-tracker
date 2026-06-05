@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Login - Dispute Tracker</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .login-container {
+            background: white;
+            padding: 40px;
+            border-radius: 16px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.2);
+            width: 100%;
+            max-width: 400px;
+        }
+        h1 { margin-bottom: 8px; color: #333; }
+        .subtitle { color: #666; margin-bottom: 30px; }
+        input {
+            width: 100%;
+            padding: 12px;
+            margin-bottom: 16px;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            font-size: 14px;
+        }
+        button {
+            width: 100%;
+            padding: 12px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+        .error { color: #dc3545; margin-bottom: 16px; padding: 10px; background: #f8d7da; border-radius: 8px; }
+        .info { color: #666; margin-top: 20px; font-size: 12px; text-align: center; }
+    </style>
+</head>
+<body>
+    <div class="login-container">
+        <h1>🔐 Dispute Tracker</h1>
+        <p class="subtitle">Staff Login</p>
+        <div id="error"></div>
+        <input type="email" id="email" placeholder="Email" autocomplete="off">
+        <input type="password" id="password" placeholder="Password">
+        <button onclick="login()">Login</button>
+        <div class="info">
+            Demo accounts:<br>
+            csr@bank.com / password123 (Customer Service)<br>
+            admin@bank.com / password123 (Admin)<br>
+            compliance@bank.com / password123 (Compliance)
+        </div>
+    </div>
+    <script>
+        const API_URL = 'http://localhost:3001';
+        
+        async function login() {
+            const email = document.getElementById('email').value;
+            const password = document.getElementById('password').value;
+            
+            try {
+                const response = await fetch(`${API_URL}/api/auth/login`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ email, password })
+                });
+                
+                const result = await response.json();
+                
+                if (response.ok && result.success) {
+                    // Store user info in sessionStorage
+                    sessionStorage.setItem('user', JSON.stringify(result.user));
+                    sessionStorage.setItem('token', result.token);
+                    
+                    // Redirect based on role
+                    if (result.user.role === 'csr') {
+                        window.location.href = '/csr-portal.html';
+                    } else {
+                        window.location.href = '/admin-dashboard.html';
+                    }
+                } else {
+                    document.getElementById('error').innerHTML = '<div class="error">❌ Invalid credentials</div>';
+                }
+            } catch (error) {
+                document.getElementById('error').innerHTML = '<div class="error">❌ Login failed: ' + error.message + '</div>';
+            }
+        }
+        
+        // Enter key support
+        document.getElementById('password').addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') login();
+        });
+    </script>
+</body>
+</html>
